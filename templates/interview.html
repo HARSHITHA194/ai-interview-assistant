@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Interview Questions</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500&display=swap&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Poppins', sans-serif;
+    }
+
+    body {
+      background-color: #d3d3d3;
+      color: #000;
+      padding: 2rem;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    h1 {
+      font-size: 2.5rem;
+      margin-bottom: 2rem;
+      text-align: center;
+      color: #000;
+    }
+
+    .round {
+      width: 100%;
+      max-width: 1000px;
+      margin-bottom: 2rem;
+      background-color: #ffffff;
+      border-radius: 20px;
+      box-shadow: 0 0 12px rgba(0, 0, 0, 0.1);
+      padding: 2rem;
+    }
+
+    .round h2 {
+      color: #000;
+      font-size: 1.5rem;
+      margin-bottom: 1rem;
+      text-align: center;
+    }
+
+    .question-card {
+      background-color: #f9f9f9;
+      padding: 1rem;
+      margin-bottom: 1rem;
+      border-radius: 15px;
+      box-shadow: 0 0 8px rgba(0, 0, 0, 0.05);
+    }
+
+    .question-card label {
+      display: block;
+      margin-bottom: 0.5rem;
+      font-weight: 600;
+    }
+
+    textarea {
+      width: 100%;
+      background-color: #f0f0f0;
+      color: #333;
+      padding: 1rem;
+      border: none;
+      border-radius: 15px;
+      resize: vertical;
+      min-height: 100px;
+      box-shadow: inset 0 0 6px rgba(0,0,0,0.1);
+      margin-bottom: 0.5rem;
+      font-size: 1rem;
+    }
+
+    .mic-btn {
+      background-color: #000;
+      border: none;
+      color: #d9ff00;
+      padding: 0.5rem 1rem;
+      border-radius: 12px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: background-color 0.3s ease, transform 0.2s ease;
+    }
+
+    .mic-btn:hover {
+      background-color: #333;
+      transform: scale(1.05);
+    }
+
+    #submitBtn {
+      margin-top: 2rem;
+      padding: 1rem 2rem;
+      font-size: 1.2rem;
+      background-color: #000;
+      color: #d9ff00;
+      border: none;
+      border-radius: 15px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background-color 0.3s ease, transform 0.2s ease;
+    }
+
+    #submitBtn:hover {
+      background-color: #333;
+      transform: scale(1.05);
+    }
+
+    @media (max-width: 768px) {
+      .round {
+        padding: 1rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>Answer These Interview Questions</h1>
+  <div id="questions"></div>
+  <button id="submitBtn">Submit Answers</button>
+
+  <script>
+    const questionsDiv = document.getElementById("questions");
+
+    async function loadQuestions() {
+      try {
+        const jobRole = sessionStorage.getItem('jobRole') || 'Software Developer';
+        const jobDescription = sessionStorage.getItem('jobDescription') || 'Develop software applications and systems.';
+
+        const res = await fetch("/api/generate-questions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            job_role: jobRole,
+            job_description: jobDescription
+          })
+        });
+
+        const data = await res.json();
+
+        if (data.error) {
+          questionsDiv.innerHTML = `<p style="color:red">${data.error}</p>`;
+          return;
+        }
+
+        data.interview_rounds.forEach((round, i) => {
+          const roundDiv = document.createElement("div");
+          roundDiv.className = "round";
+
+          const roundTitle = document.createElement("h2");
+          roundTitle.textContent = round.round_name || `Round ${i + 1}`;
+          roundDiv.appendChild(roundTitle);
+
+          round.questions.forEach((question, qIndex) => {
+            const card = document.createElement("div");
+            card.className = "question-card";
+
+            const label = document.createElement("label");
+            label.textContent = question.question;
+            label.setAttribute("for", `answer-${i}-${qIndex}`);
+
+            const textarea = document.createElement("textarea");
+            textarea.id = `answer-${i}-${qIndex}`;
+
+            const micBtn = document.createElement("button");
+            micBtn.className = "mic-btn";
+            micBtn.textContent = "🎤 Speak";
+            micBtn.onclick = () => {
+              const recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+              recognition.lang = 'en-US';
+              recognition.start();
+              recognition.onresult = event => {
+                textarea.value += event.results[0][0].transcript;
+              };
+            };
+
+            card.appendChild(label);
+            card.appendChild(textarea);
+            card.appendChild(micBtn);
+            roundDiv.appendChild(card);
+          });
+
+          questionsDiv.appendChild(roundDiv);
+        });
+
+      } catch (err) {
+        questionsDiv.innerHTML = "<p style='color:red'>Failed to load questions. Try again later.</p>";
+        console.error(err);
+      }
+    }
+
+    loadQuestions();
+
+    document.getElementById('submitBtn').addEventListener('click', () => {
+      const answers = [];
+      const textareas = document.querySelectorAll('textarea');
+      textareas.forEach(ta => {
+        answers.push({
+          question: ta.previousElementSibling.textContent,
+          answer: ta.value.trim()
+        });
+      });
+
+      fetch('/submitInterviewAnswers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ answers })
+      })
+      .then(res => {
+        if (res.ok) {
+          window.location.href = "/feedback";
+        } else {
+          alert("Error submitting answers.");
+        }
+      })
+      .catch(() => alert("Network error."));
+    });
+  </script>
+</body>
+</html>

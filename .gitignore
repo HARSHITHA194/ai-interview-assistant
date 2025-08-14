@@ -1,0 +1,8 @@
+# Ignore environment folder
+myenv/
+__pycache__/
+
+# Ignore secret keys & configs
+.env
+firebase-adminsdk.json
+

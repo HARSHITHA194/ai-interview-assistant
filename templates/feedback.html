@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Interview Feedback</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      padding: 2rem;
+      background: #f5f5f5;
+      color: #333;
+    }
+    .feedback-block {
+      background: #fff;
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+    h2 {
+      margin-bottom: 1rem;
+      color: #222;
+    }
+    ul {
+      padding-left: 1.2rem;
+    }
+    .scores {
+      margin-top: 1rem;
+      font-weight: bold;
+    }
+    /* New styles for charts */
+    .chart-container {
+      display: flex;
+      gap: 2rem;
+      margin-top: 2rem;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    #barChart {
+      width: 400px;
+      height: 200px;
+    }
+    #pieChart {
+      width: 250px;
+      height: 250px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Interview Feedback</h1>
+  <div id="feedbackContainer"></div>
+
+  <!-- Wrapped canvas in a div -->
+  <div class="chart-container">
+    <canvas id="barChart"></canvas>
+    <canvas id="pieChart" width="150" height="100"></canvas>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script> <!-- Import Chart.js -->
+
+  <script>
+    async function loadFeedback() {
+      try {
+        const res = await fetch('/api/feedback');
+        const data = await res.json();
+
+        const container = document.getElementById('feedbackContainer');
+
+        if (!data.feedback || data.feedback.length === 0) {
+          container.innerHTML = "<p>No feedback available.</p>";
+          return;
+        }
+
+        data.feedback.forEach(entry => {
+          const block = document.createElement('div');
+          block.className = 'feedback-block';
+
+          let feedbackHTML = `<h2>Q: ${entry.question}</h2>`;
+
+          feedbackHTML += `<p><strong>Your Answer:</strong> ${entry.user_answer || "No answer provided."}</p>`;
+
+          if (entry.summary && entry.summary.trim() !== "") {
+            feedbackHTML += `<p><strong>Summary:</strong> ${entry.summary}</p>`;
+          }
+
+          if (entry.tips && entry.tips.length > 0) {
+            feedbackHTML += `<p><strong>Tips:</strong></p><ul>`;
+            entry.tips.forEach(tip => {
+              feedbackHTML += `<li>${tip}</li>`;
+            });
+            feedbackHTML += `</ul>`;
+          }
+
+          if (entry.resources && entry.resources.length > 0) {
+            feedbackHTML += `<p><strong>Resources:</strong></p><ul>`;
+            entry.resources.forEach(r => {
+              feedbackHTML += `<li><a href="${r}" target="_blank">${r}</a></li>`;
+            });
+            feedbackHTML += `</ul>`;
+          }
+
+          if (entry.analysis) {
+            feedbackHTML += `
+              <div class="scores">
+                ${entry.analysis.grammar_score !== undefined ? `Grammar: ${entry.analysis.grammar_score} / 100<br>` : ''}
+                ${entry.analysis.tone_score !== undefined ? `Tone: ${entry.analysis.tone_score} / 100<br>` : ''}
+                ${entry.analysis.keyword_use_score !== undefined ? `Keyword Use: ${entry.analysis.keyword_use_score} / 100<br>` : ''}
+                ${entry.analysis.structure_analysis_score !== undefined ? `Structure: ${entry.analysis.structure_analysis_score} / 100<br>` : ''}
+                ${entry.analysis.overall_performance_score !== undefined ? `<strong>Overall: ${entry.analysis.overall_performance_score} / 100</strong>` : ''}
+              </div>
+            `;
+          }
+
+          block.innerHTML = feedbackHTML;
+          container.appendChild(block);
+        });
+
+        if (data.performance_score) {
+          const avg = document.createElement('div');
+          avg.className = 'feedback-block';
+          let avgHTML = `<h2>Overall Performance Summary</h2><p class="scores">`;
+
+          if (data.performance_score.grammar_score !== undefined) avgHTML += `Grammar: ${data.performance_score.grammar_score} / 100<br>`;
+          if (data.performance_score.tone_score !== undefined) avgHTML += `Tone: ${data.performance_score.tone_score} / 100<br>`;
+          if (data.performance_score.keyword_use_score !== undefined) avgHTML += `Keyword Use: ${data.performance_score.keyword_use_score} / 100<br>`;
+          if (data.performance_score.structure_analysis_score !== undefined) avgHTML += `Structure: ${data.performance_score.structure_analysis_score} / 100<br>`;
+          if (data.performance_score.overall_performance_score !== undefined) avgHTML += `<strong>Overall: ${data.performance_score.overall_performance_score} / 100</strong>`;
+
+          avgHTML += `</p>`;
+          avg.innerHTML = avgHTML;
+          container.appendChild(avg);
+
+          // Chart Data
+          const labels = ['Grammar', 'Tone', 'Keyword Use', 'Structure', 'Overall'];
+          const scores = [
+            data.performance_score.grammar_score || 0,
+            data.performance_score.tone_score || 0,
+            data.performance_score.keyword_use_score || 0,
+            data.performance_score.structure_analysis_score || 0,
+            data.performance_score.overall_performance_score || 0
+          ];
+
+          // Bar Chart
+          new Chart(document.getElementById('barChart'), {
+            type: 'bar',
+            data: {
+              labels: labels,
+              datasets: [{
+                label: 'Scores',
+                data: scores,
+                backgroundColor: 'rgba(54, 162, 235, 0.5)',
+                borderColor: 'rgba(54, 162, 235, 1)',
+                borderWidth: 1
+              }]
+            },
+            options: {
+              scales: {
+                y: { beginAtZero: true, max: 100 }
+              }
+            }
+          });
+
+          // Pie Chart
+          new Chart(document.getElementById('pieChart'), {
+            type: 'pie',
+            data: {
+              labels: labels,
+              datasets: [{
+                data: scores,
+                backgroundColor: [
+                  'rgba(255, 99, 132, 0.5)',
+                  'rgba(54, 162, 235, 0.5)',
+                  'rgba(255, 206, 86, 0.5)',
+                  'rgba(75, 192, 192, 0.5)',
+                  'rgba(153, 102, 255, 0.5)'
+                ],
+                borderColor: [
+                  'rgba(255, 99, 132, 1)',
+                  'rgba(54, 162, 235, 1)',
+                  'rgba(255, 206, 86, 1)',
+                  'rgba(75, 192, 192, 1)',
+                  'rgba(153, 102, 255, 1)'
+                ],
+                borderWidth: 1
+              }]
+            }
+          });
+        }
+
+      } catch (err) {
+        console.error(err);
+        document.getElementById('feedbackContainer').innerHTML = "<p style='color:red'>Failed to load feedback.</p>";
+      }
+    }
+
+    loadFeedback();
+  </script>
+</body>
+</html>
